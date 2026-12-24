@@ -6,11 +6,16 @@ import android.text.format.DateFormat
 import androidx.glance.appwidget.updateAll
 import androidx.room.Room
 import com.owlgenda.calendar.PhoneCalendar
+import com.owlgenda.cloud.AccountStore
+import com.owlgenda.cloud.CloudApi
+import com.owlgenda.cloud.KeystoreBox
+import com.owlgenda.cloud.Sync
 import com.owlgenda.data.Backup
 import com.owlgenda.data.DeviceStore
 import com.owlgenda.data.ItemDb
 import com.owlgenda.data.Photos
 import com.owlgenda.data.Store
+import com.owlgenda.notify.Notices
 import com.owlgenda.notify.Reminders
 import com.owlgenda.ui.clock24
 import com.owlgenda.update.Updater
@@ -35,6 +40,7 @@ class OwlgendaApp : Application() {
     val backup by lazy { Backup(store, db.dao(), photos.folder, cacheDir) }
     val reminders by lazy { Reminders(this, store, device) }
     val calendar by lazy { PhoneCalendar(this, db.dao(), device, store::current) }
+    val sync by lazy { Sync(db, AccountStore(this, KeystoreBox()), CloudApi(), ::cleanUp) }
     val updater by lazy { Updater(this, device) }
 
     override fun onCreate() {
@@ -49,6 +55,14 @@ class OwlgendaApp : Application() {
         reminders.refresh()
         calendar.push()
         DueWidget().updateAll(this)
+    }
+
+    /** Takes the last person's work out of the rest of the phone. The calendar is off until somebody picks one again. */
+    private suspend fun cleanUp() {
+        calendar.removeAll { it.copy(calendarOn = false, calendarId = null, shownCalendars = emptySet()) }
+        photos.clear()
+        Notices.clearAll(this)
+        afterChange()
     }
 
     /** Runs work for a receiver, which Android would otherwise stop as soon as it returns. */

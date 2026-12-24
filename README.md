@@ -6,8 +6,7 @@
 
 <p align="center">An Android assignment tracker that works with the calendar already on your phone.</p>
 
-> **Status: early release.** Everything below works, except online sync, which comes in 1.0.
-> See the [plan](plan.md#8-phases) for what is left.
+> **Status: 1.0.** Google sign-in is new and has not been tried on a real phone yet. Everything else has been tested on an emulator. See the [plan](plan.md#8-phases) for how it was built.
 
 <p align="center">
   <img src="design/screenshots/home.png" width="200" alt="Home: the owl calendar, a busy-day warning and what is due next">
@@ -43,7 +42,7 @@
 **Your data**
 - Works offline, with no account needed, no ads and no tracking
 - Backup file you can keep anywhere
-- Planned for 1.0: optional Google sign-in to sync between devices
+- Optional Google sign-in keeps assignments, subjects, grades and settings the same on all your devices. Photos stay on the phone
 
 ## Install
 

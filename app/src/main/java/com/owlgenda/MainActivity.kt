@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
+import com.owlgenda.cloud.SyncWorker
 import com.owlgenda.notify.Notices
 import com.owlgenda.ui.OwlgendaUi
 import com.owlgenda.ui.clock24
@@ -53,8 +54,14 @@ class MainActivity : ComponentActivity() {
         val app = application as OwlgendaApp
         Notices.clearUpdate(this)
         app.updater.checkQuietly()
+        if (app.sync.account.value != null) SyncWorker.start(this)
         // The user may have changed the phone's calendar in the meantime.
         lifecycleScope.launch { app.calendar.push() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if ((application as OwlgendaApp).sync.account.value != null) SyncWorker.start(this)
     }
 
     private fun read(intent: Intent): Request? = when {

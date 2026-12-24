@@ -22,8 +22,8 @@ android {
         applicationId = "com.owlgenda"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.9.1"
+        versionCode = 3
+        versionName = "1.0.0"
     }
 
     if (signingDir != null) {
@@ -70,6 +70,9 @@ dependencies {
     implementation(libs.androidx.glance)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play)
+    implementation(libs.googleid)
     // Jackson is only for a JSON calendar format this app doesn't read.
     implementation(libs.biweekly) { exclude(group = "com.fasterxml.jackson.core") }
 

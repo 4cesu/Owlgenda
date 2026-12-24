@@ -50,6 +50,13 @@ interface ItemDao {
     @Query("UPDATE items SET sentAt = 0")
     suspend fun forgetSent()
 
+    /** Makes the settings here the oldest there are, so the ones in an account win. */
+    @Query("UPDATE items SET updatedAt = 1 WHERE kind = 'settings'")
+    suspend fun yieldSettings()
+
+    @Query("DELETE FROM items WHERE deleted = 1")
+    suspend fun forgetDeleted()
+
     @Query("DELETE FROM items")
     suspend fun clear()
 

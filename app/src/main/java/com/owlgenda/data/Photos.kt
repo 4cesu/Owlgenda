@@ -68,6 +68,11 @@ class Photos(private val context: Context) {
     private fun sample(width: Int, height: Int): Int =
         generateSequence(1) { it * 2 }.first { maxOf(width, height) / it <= MAX_SIDE }
 
+    /** Removes every picture, also half-finished copies. */
+    suspend fun clear() = withContext(Dispatchers.IO) {
+        listOf(folder, context.cacheDir).forEach { place -> place.listFiles().orEmpty().forEach { it.deleteRecursively() } }
+    }
+
     /** Removes pictures no assignment uses. Runs when the app opens, so Undo still finds them. */
     suspend fun tidy(library: Library) = withContext(Dispatchers.IO) {
         val used = library.assignments.flatMap { it.photos }.toSet()

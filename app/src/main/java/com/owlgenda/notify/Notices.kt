@@ -48,6 +48,8 @@ object Notices {
 
     fun clear(context: Context, assignmentId: String) = NotificationManagerCompat.from(context).cancel(assignmentId, ID)
 
+    fun clearAll(context: Context) = NotificationManagerCompat.from(context).cancelAll()
+
     fun busy(context: Context, busy: Busy) = show(
         context, BUSY, "Busy days", BUSY, "${busy.items.size} things due ${dayName(busy.start)} and ${dayName(busy.end)}",
         busy.items.joinToString("\n") { it.title },

@@ -3,7 +3,7 @@
 The single source of truth for this app. If code and this file disagree, this file wins.
 To change a decision, edit this file first, then the code.
 
-Status: **version 0.9.1, 2026-12-24. Phases 1 to 7 are done. Next: phase 8, account and sync.**
+Status: **version 1.0.0, 2026-12-24. All phases built.**
 
 ## 1. What it is
 
@@ -174,21 +174,18 @@ Each phase ends with something that works and is checked on the emulator.
 - [x] **5. Fast adding:** quick add, share into the app, widget
 - [x] **6. School tools:** timetable, `.ics` import, grades, streaks and stats
 - [x] **7. Backup and updates:** backup file, in-app updater
-- [ ] **8. Account and sync:** needs the user for Google and Supabase setup
-- [ ] **9. Release 1.0:** real phone test, signing key, screenshots, release notes
-
-An early test version can be shared after phase 7. Sync can follow without losing anyone's data.
+- [x] **8. Account and sync:** Supabase project `Owlgenda` (Singapore, free plan) and Google Cloud project `owlgenda`. The Google project stays in Testing mode: apps that only ask for name, email and profile are open to everyone ([rules](https://support.google.com/cloud/answer/15549945)). Asking for anything more ends that. `supabase/tests/privacy.sql` passes
+- [x] **9. Release 1.0:** signing key, screenshots, release notes. **Still open:** a real Google sign-in with sync, and a test on a real phone
 
 ## 9. Needs the user
 
 - Say what to change about the look, if anything.
-- Approve creating the Supabase project, and help set up Google sign-in (phase 8).
 - Test on a real phone, because battery savers can delay reminders and the emulator can't show that.
 - Keep a safe copy of the signing key. Without it, installed apps can't be updated.
 
-**Open question for phase 8:** Supabase pauses unused free projects after about a week. PomoCard keeps its
-database awake with a scheduled GitHub job, but GitHub switches those off in public repos after 60 days without
-activity. Check the current rules and choose then.
+**Keeping the database awake:** Supabase pauses unused free projects after about a week. A scheduled GitHub job
+(`.github/workflows/keep-awake.yml`) makes a tiny request every two or three days. GitHub switches such jobs off in public
+repos after 60 days without activity, and emails first. Turn it back on in the repo's Actions tab.
 
 ## 10. Later, not in version 1
 

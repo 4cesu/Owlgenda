@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.owlgenda.calendar.CALENDAR_PERMISSIONS
 import com.owlgenda.calendar.CalendarInfo
+import com.owlgenda.cloud.hasAccounts
 import com.owlgenda.data.BackupError
 import com.owlgenda.data.Library
 import com.owlgenda.data.ReadyBackup
@@ -64,6 +65,7 @@ fun SettingsScreen(library: Library, back: () -> Unit, go: (String) -> Unit) {
         SettingRow("Import a school calendar file", "Classes and due dates from an .ics file", { go("import") })
         Heading("Look")
         Choices(ThemeChoice.entries, { it == device.theme }, { it.label }) { choice -> app.device.change { it.copy(theme = choice) } }
+        if (hasAccounts) AccountSection()
         BackupSettings()
         Heading("About")
         SettingRow("App updates", updateSummary(update, app.updater.installed), app.updater::checkNow)
