@@ -3,7 +3,7 @@
 The single source of truth for this app. If code and this file disagree, this file wins.
 To change a decision, edit this file first, then the code.
 
-Status: **version 0.9.0, 2026-12-24. Phases 1 to 7 are done. Next: phase 8, account and sync.**
+Status: **version 0.9.1, 2026-12-24. Phases 1 to 7 are done. Next: phase 8, account and sync.**
 
 ## 1. What it is
 

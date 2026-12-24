@@ -28,6 +28,11 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** GitHub's newest finished version. Pre-releases are left out, so those can be used for testing. */
+/** GitHub answers this when one network, such as a school's Wi-Fi, has asked too often. */
+private val BUSY = setOf(403, 429)
+
+private class BusyException : IOException("Too many requests")
+
 private const val LATEST = "https://api.github.com/repos/4cesu/Owlgenda/releases/latest"
 private const val MAX_BYTES = 200L * 1024 * 1024
 private const val NOT_FOUND = 404
@@ -95,6 +100,10 @@ class Updater(
         var problem: String? = null
         val found = try {
             fetchLatest()?.takeIf { isNewer(it.version, installed) }
+        } catch (e: BusyException) {
+            Log.w("Owlgenda", "Too many update checks", e)
+            problem = "Too many update checks from this network. Try again in an hour."
+            _status.value.release
         } catch (e: IOException) {
             Log.w("Owlgenda", "Couldn't check for updates", e)
             problem = "Couldn't check for updates. Check your internet connection."
@@ -113,6 +122,7 @@ class Updater(
         val request = Request.Builder().url(latest).header("Accept", "application/vnd.github+json").build()
         return http.newCall(request).await().use { reply ->
             if (reply.code == NOT_FOUND) return null
+            if (reply.code in BUSY) throw BusyException()
             if (!reply.isSuccessful) throw IOException("Code ${reply.code}")
             readRelease(JSONObject(withContext(Dispatchers.IO) { reply.body.string() }))
         }

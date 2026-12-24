@@ -54,6 +54,13 @@ class UpdateTest {
         "assets":[{"name":"$file","size":5,"digest":"sha256:abc","browser_download_url":"https://x/$file"}]}"""
 
     @Test
+    fun `a busy GitHub isn't blamed on the internet connection`() = kotlinx.coroutines.runBlocking {
+        reply(403, "{}")
+        updater.check()
+        assertTrue(updater.status.value.problem!!.startsWith("Too many update checks"))
+    }
+
+    @Test
     fun `versions are compared as numbers`() {
         assertTrue(isNewer("0.1.10", "0.1.9"))
         assertTrue(isNewer("1.0", "0.9.9"))
