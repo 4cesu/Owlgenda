@@ -21,13 +21,23 @@ val KINDS = setOf(ASSIGNMENT, SUBJECT, SCORE, SETTINGS)
 
 val AppJson = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
+private val SAFE_ID = Regex("[A-Za-z0-9-]{1,64}")
+private val YEARS = 1900..2200
+private val DAY = 0 until DAY_MINUTES
+private const val MAX_REMINDER = 366 * DAY_MINUTES
+
+private fun checkReminders(minutes: List<Int>) = require(minutes.all { it in 0..MAX_REMINDER })
+
 private val WEB_LINK = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
 
 /** Turns saved records into objects, or null when a record can't be read. */
 fun readItem(item: Item): Any? = try {
+    require(item.kind == SETTINGS || SAFE_ID.matches(item.id))
     when (item.kind) {
         ASSIGNMENT -> AppJson.decodeFromString<Assignment>(item.data).also {
             require(it.id == item.id)
+            require(it.date.year in YEARS)
+            it.reminders?.let(::checkReminders)
             it.due
             it.doneAt?.let(LocalDateTime::parse)
             it.snoozedUntil?.let(LocalDateTime::parse)
@@ -35,9 +45,10 @@ fun readItem(item: Item): Any? = try {
             // A record can come from a file somebody else made, so a photo must be in our folder and a link must be a web page.
             copy(photos = photos.filter(PHOTO_NAME::matches), links = links.filter(WEB_LINK::matches))
         }
-        SUBJECT -> AppJson.decodeFromString<Subject>(item.data).also { s -> require(s.id == item.id); s.classes.forEach { it.dayOfWeek } }
+        SUBJECT -> AppJson.decodeFromString<Subject>(item.data).also { s -> require(s.id == item.id); s.classes.forEach { it.dayOfWeek; require(it.start in DAY && it.end in DAY) } }
         SCORE -> AppJson.decodeFromString<Score>(item.data).also { require(it.id == item.id) }
         SETTINGS -> AppJson.decodeFromString<Settings>(item.data).also {
+            checkReminders(it.reminders)
             it.termStart?.let(java.time.LocalDate::parse)
             it.termEnd?.let(java.time.LocalDate::parse)
         }

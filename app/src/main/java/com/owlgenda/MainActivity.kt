@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
             photo = if (intent.type?.startsWith("image/") == true) IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.scheme == "content" } else null,
         )
         intent.getBooleanExtra(NEW, false) -> Request.New()
-        else -> intent.getStringExtra(OPEN)?.let(Request::Open)
+        else -> intent.getStringExtra(OPEN)?.takeIf { '/' !in it }?.let(Request::Open)
     }
 
     companion object {

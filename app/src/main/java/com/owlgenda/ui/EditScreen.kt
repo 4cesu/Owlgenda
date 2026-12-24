@@ -153,7 +153,7 @@ fun EditScreen(existing: Assignment?, shared: Request.New?, startDate: String?, 
         Choices(Priority.entries, { it == draft.priority }, { it.name }) { draft = draft.copy(priority = it) }
         StepsEditor(draft.steps) { draft = draft.copy(steps = it) }
         Heading("Notes")
-        Field(draft.notes, "Notes", lines = 3) { draft = draft.copy(notes = it) }
+        Field(draft.notes, "Notes", lines = 3) { draft = draft.copy(notes = it.take(MAX_NOTES)) }
         LinksEditor(draft.links) { draft = draft.copy(links = it) }
         PhotosEditor(draft.photos, { draft = draft.copy(photos = draft.photos - it) }, ::addPhoto)
         if (existing == null) RepeatEditor(draft) { draft = it }
@@ -251,3 +251,5 @@ private fun RepeatEditor(draft: Draft, change: (Draft) -> Unit) {
     SettingRow("Until", until?.let { shortDate(it) }, { picking = true })
     if (picking) PickDate(until ?: start, onDismiss = { picking = false }) { change(draft.copy(until = it.toString())) }
 }
+
+private const val MAX_NOTES = 20_000

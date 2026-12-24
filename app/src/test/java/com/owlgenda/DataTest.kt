@@ -111,6 +111,18 @@ class DataTest {
         assertThrows(IllegalArgumentException::class.java) { Photos(context).file("../x.jpg") }
     }
 
+    @Test fun `values that would break the app are refused`() {
+        fun refused(kind: String, id: String, data: String) = assertNull(data, readItem(Item(kind, id, data, 1)))
+        refused(ASSIGNMENT, "a/b", AppJson.encodeToString(work.copy(id = "a/b")))
+        refused(ASSIGNMENT, "a", AppJson.encodeToString(work.copy(dueDate = "+999999999-01-01")))
+        refused(ASSIGNMENT, "a", AppJson.encodeToString(work.copy(reminders = listOf(-5))))
+        refused(SETTINGS, "settings", AppJson.encodeToString(Settings(reminders = listOf(Int.MAX_VALUE))))
+        refused(SUBJECT, "s", AppJson.encodeToString(Subject(id = "s", name = "x", classes = listOf(ClassTime(1, 100_000, 100_060)))))
+        val huge = AppJson.encodeToString(AppJson.encodeToString(work.copy(notes = "x".repeat(300_000))))
+        assertThrows(BackupError::class.java) { backup.read(zip("owlgenda.json" to """{"app":"owlgenda","format":1,"items":[{"kind":"assignment","id":"a","data":$huge}]}""")) }
+        assertFalse("nothing is left behind", File(context.cacheDir, "restore").exists())
+    }
+
     @Test fun `phone settings are remembered`() {
         DeviceStore(context).change { it.copy(calendarId = 7, theme = ThemeChoice.Dark) }
         assertEquals(7L, DeviceStore(context).state.value.calendarId)

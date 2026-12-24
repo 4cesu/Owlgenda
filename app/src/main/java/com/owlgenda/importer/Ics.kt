@@ -18,6 +18,8 @@ import java.time.ZoneId
 
 private const val MAX_BYTES = 10 * 1024 * 1024
 private const val MAX_FOUND = 2_000
+private const val MAX_CLASSES = 200
+private const val MAX_TEXT = 200
 /** The same event this many times at the same hour is a class, even when the file lists each day by itself. */
 private const val CLASS_COUNT = 3
 
@@ -48,7 +50,7 @@ fun readIcs(input: InputStream, library: Library, zone: ZoneId = ZoneId.systemDe
     val known = library.subjects.flatMap { s -> s.classes.map { Triple(s.name.lowercase(), it.day, it.start) } }.toSet()
     val imported = library.assignments.mapNotNull { it.importKey }.toSet()
     return Found(
-        classes = classes.distinct().filter { Triple(it.name.lowercase(), it.time.day, it.time.start) !in known },
+        classes = classes.distinct().filter { Triple(it.name.lowercase(), it.time.day, it.time.start) !in known }.take(MAX_CLASSES),
         work = work.flatten().filter { it.key !in imported }.distinctBy { it.key }.sortedBy { it.start }.map { assignment(it, library) },
     )
 }
@@ -66,11 +68,11 @@ private fun entry(event: VEvent, zone: ZoneId): Entry? {
 @Suppress("UNUSED_PARAMETER")
 private fun entry(component: ICalComponent, uid: String?, title: String?, start: DateOrDateTimeProperty, end: Long?, room: String, days: List<DayOfWeek>, zone: ZoneId): Entry? {
     val date = start.value ?: return null
-    val name = title?.trim().orEmpty().ifEmpty { return null }
+    val name = title?.trim().orEmpty().take(MAX_TEXT).ifEmpty { return null }
     val begin = LocalDateTime.ofInstant(date.toInstant(), if (date.hasTime()) zone else ZoneId.systemDefault())
     return Entry(
-        key = "${uid ?: name}@$begin", title = name, start = begin,
-        end = end?.let { LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it), zone) }, hasTime = date.hasTime(), room = room.trim(), days = days,
+        key = "${uid?.take(MAX_TEXT) ?: name}@$begin", title = name, start = begin,
+        end = end?.let { LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it), zone) }, hasTime = date.hasTime(), room = room.trim().take(MAX_TEXT), days = days,
     )
 }
 

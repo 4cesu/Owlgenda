@@ -97,6 +97,11 @@ class PlansTest {
         assertTrue(found.work.isEmpty())
     }
 
+    @Test fun `long texts in a file are cut short`() {
+        val item = readIcs(ics("UID:${"u".repeat(5_000)}\r\nSUMMARY:${"t".repeat(5_000)}\r\nDTSTART:20270115T235900Z"), Library(), utc).work.single()
+        assertTrue(item.title.length <= 200 && item.importKey!!.length < 300)
+    }
+
     @Test fun `refuses a file that isn't a calendar`() {
         assertThrows(ImportError::class.java) { readIcs("hello".byteInputStream(), Library()) }
     }

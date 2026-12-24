@@ -109,9 +109,10 @@ private fun CalendarSettings() {
         val found = app.calendar.calendars()
         calendars = found
         app.device.change { old ->
-            old.copy(calendarOn = true, calendarId = old.calendarId ?: found.firstOrNull { it.canWrite }?.id, shownCalendars = old.shownCalendars.ifEmpty { found.map { it.id }.toSet() })
+            old.copy(calendarOn = true, calendarId = old.calendarId ?: found.singleOrNull { it.canWrite }?.id, shownCalendars = old.shownCalendars.ifEmpty { found.map { it.id }.toSet() })
         }
-        app.calendar.push(app.store.current())
+        // With several calendars the user picks, because one may be shared with other people.
+        if (app.device.state.value.calendarId == null) picking = found.any { it.canWrite } else app.calendar.push(app.store.current())
     }
     val ask = rememberLauncherForActivityResult(RequestMultiplePermissions()) { answers ->
         if (answers.values.all { it }) actions.run { turnOn() } else refused = true
@@ -216,7 +217,10 @@ fun ScaleScreen(library: Library, back: () -> Unit) {
                 IconAction(Icons.Delete, "Remove $label") { rows = rows.filterIndexed { i, _ -> i != index } }
             }
         }
-        TextButton({ rows = rows + ("" to "") }, Modifier.padding(top = 6.dp)) { Text("Add a grade") }
+        Row(Modifier.padding(top = 6.dp)) {
+            TextButton({ rows = rows + ("" to "") }) { Text("Add a grade") }
+            if (rows.isNotEmpty()) TextButton({ rows = emptyList(); tried = false }) { Text("Start over") }
+        }
         if (rows.isEmpty()) {
             ScaleMaker { made -> rows = made.map { number(it.from) to it.label } }
             Heading("Or use letters")

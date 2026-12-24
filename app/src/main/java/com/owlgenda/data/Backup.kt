@@ -17,6 +17,9 @@ private const val PHOTO_FOLDER = "photos/"
 private const val MAX_LIST = 50L * 1024 * 1024
 private const val MAX_PHOTO = 20L * 1024 * 1024
 private const val MAX_PHOTOS = 5_000
+private const val MAX_ALL_PHOTOS = 1024L * 1024 * 1024
+/** Android can't read back a record of more than about 2 MB, so a larger one would lock the user out. */
+private const val MAX_ITEM = 200_000
 
 @Serializable
 private data class SavedItem(val kind: String, val id: String, val data: String)
@@ -49,6 +52,16 @@ class Backup(private val store: Store, private val dao: ItemDao, private val pho
     /** Reads and checks a file without changing anything yet. */
     fun read(input: InputStream): ReadyBackup {
         val folder = File(temporary, "restore").apply { deleteRecursively(); mkdirs() }
+        return try {
+            read(input, folder)
+        } catch (e: BackupError) {
+            folder.deleteRecursively()
+            throw e
+        }
+    }
+
+    private fun read(input: InputStream, folder: File): ReadyBackup {
+        var size = 0L
         var list: ByteArray? = null
         var count = 0
         try {
@@ -58,7 +71,12 @@ class Backup(private val store: Store, private val dao: ItemDao, private val pho
                     when {
                         entry.name == LIST -> list = zip.limited(MAX_LIST)
                         entry.name.startsWith(PHOTO_FOLDER) && PHOTO_NAME.matches(photo) && ++count <= MAX_PHOTOS ->
-                            File(folder, photo).writeBytes(zip.limited(MAX_PHOTO))
+                            {
+                                val picture = zip.limited(MAX_PHOTO)
+                                size += picture.size
+                                if (size > MAX_ALL_PHOTOS) throw IOException("This file is too large.")
+                                File(folder, photo).writeBytes(picture)
+                            }
                     }
                 }
             }
@@ -74,7 +92,7 @@ class Backup(private val store: Store, private val dao: ItemDao, private val pho
         }
         if (saved.app != "owlgenda") throw BackupError("This isn't an Owlgenda backup file.")
         if (saved.format > FORMAT) throw BackupError("This backup is from a newer Owlgenda. Update the app first.")
-        val items = saved.items.filter { it.kind in KINDS }.map { Item(it.kind, it.id, it.data, 0) }.filter { readItem(it) != null }
+        val items = saved.items.filter { it.kind in KINDS && it.data.length <= MAX_ITEM }.map { Item(it.kind, it.id, it.data, 0) }.filter { readItem(it) != null }
         if (items.isEmpty()) throw BackupError("This backup is empty.")
         return ReadyBackup(items, folder, libraryOf(items))
     }

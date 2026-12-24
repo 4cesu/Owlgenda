@@ -44,6 +44,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -133,11 +135,22 @@ private fun NavHostController.openTab(tab: Tab) = navigate(tab.route) {
     restoreState = true
 }
 
+/** Four names share one row, so they stop growing before they get cut off. The icons and TalkBack still tell them apart. */
+@Composable
+private fun TabLabel(text: String) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_TAB_TEXT))) {
+        Text(text, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+private const val MAX_TAB_TEXT = 1.15f
+
 @Composable
 private fun BottomMenu(current: Tab, nav: NavHostController) = NavigationBar(containerColor = palette.card) {
     Tab.entries.forEach { tab ->
         NavigationBarItem(
-            tab == current, { nav.openTab(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
+            tab == current, { nav.openTab(tab) }, { Icon(tab.icon, null) }, label = { TabLabel(tab.label) },
             colors = NavigationBarItemDefaults.colors(indicatorColor = palette.tint, selectedIconColor = palette.text, selectedTextColor = palette.text),
         )
     }
@@ -148,7 +161,7 @@ private fun SideMenu(current: Tab, nav: NavHostController) = NavigationRail(cont
     androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
         Tab.entries.forEach { tab ->
             NavigationRailItem(
-                tab == current, { nav.openTab(tab) }, { Icon(tab.icon, null) }, Modifier.padding(vertical = 4.dp), label = { Text(tab.label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
+                tab == current, { nav.openTab(tab) }, { Icon(tab.icon, null) }, Modifier.padding(vertical = 4.dp), label = { TabLabel(tab.label) },
                 colors = NavigationRailItemDefaults.colors(indicatorColor = palette.tint, selectedIconColor = palette.text, selectedTextColor = palette.text),
             )
         }

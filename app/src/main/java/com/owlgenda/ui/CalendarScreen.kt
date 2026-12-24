@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -168,7 +169,7 @@ fun MovedNotice(moved: List<MovedEvent>, library: Library) {
     val time = "${shortDate(event.due.date)}${event.due.time?.let { " at ${timeText(it)}" }.orEmpty()}"
     Column {
         Notice("${item.title} was moved to $time in your calendar app.")
-        Row {
+        FlowRow {
             TextButton({ actions.run { actions.app.store.save(item.copy(dueDate = event.due.date.toString(), dueTime = event.due.time?.toString())) } }) { Text("Use the new time") }
             TextButton({ actions.run { actions.app.calendar.putBack(item, library.subject(item.subjectId)) } }) { Text("Put it back") }
         }
