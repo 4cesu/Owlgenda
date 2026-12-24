@@ -21,16 +21,22 @@ val KINDS = setOf(ASSIGNMENT, SUBJECT, SCORE, SETTINGS)
 
 val AppJson = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
+private val WEB_LINK = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
+
 /** Turns saved records into objects, or null when a record can't be read. */
 fun readItem(item: Item): Any? = try {
     when (item.kind) {
         ASSIGNMENT -> AppJson.decodeFromString<Assignment>(item.data).also {
+            require(it.id == item.id)
             it.due
             it.doneAt?.let(LocalDateTime::parse)
             it.snoozedUntil?.let(LocalDateTime::parse)
+        }.run {
+            // A record can come from a file somebody else made, so a photo must be in our folder and a link must be a web page.
+            copy(photos = photos.filter(PHOTO_NAME::matches), links = links.filter(WEB_LINK::matches))
         }
-        SUBJECT -> AppJson.decodeFromString<Subject>(item.data).also { s -> s.classes.forEach { it.dayOfWeek } }
-        SCORE -> AppJson.decodeFromString<Score>(item.data)
+        SUBJECT -> AppJson.decodeFromString<Subject>(item.data).also { s -> require(s.id == item.id); s.classes.forEach { it.dayOfWeek } }
+        SCORE -> AppJson.decodeFromString<Score>(item.data).also { require(it.id == item.id) }
         SETTINGS -> AppJson.decodeFromString<Settings>(item.data).also {
             it.termStart?.let(java.time.LocalDate::parse)
             it.termEnd?.let(java.time.LocalDate::parse)

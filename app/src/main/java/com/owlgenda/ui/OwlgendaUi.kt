@@ -1,6 +1,10 @@
 package com.owlgenda.ui
 
-import android.app.Activity
+import android.graphics.Color
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -17,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -31,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,9 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -100,14 +102,16 @@ private fun Shell(library: Library, messages: SnackbarHostState, request: Mutabl
         }
         request.value = null
     }
-    StatusBarColour(darkBehind = route == Tab.Home.route)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = maxWidth >= 600.dp
+        // On phones the green header reaches behind the status bar.
+        val header = route == Tab.Home.route && !side
+        StatusBarColour(darkBehind = header)
         Row {
             if (side && tab != null) SideMenu(tab, nav)
             Scaffold(
                 Modifier.weight(1f), containerColor = palette.background,
-                contentWindowInsets = WindowInsets.safeDrawing.only(if (route == Tab.Home.route) WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                contentWindowInsets = WindowInsets.safeDrawing.only(if (header) WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                 snackbarHost = { SnackbarHost(messages) },
                 bottomBar = { if (!side && tab != null) BottomMenu(tab, nav) },
                 floatingActionButton = {
@@ -133,7 +137,7 @@ private fun NavHostController.openTab(tab: Tab) = navigate(tab.route) {
 private fun BottomMenu(current: Tab, nav: NavHostController) = NavigationBar(containerColor = palette.card) {
     Tab.entries.forEach { tab ->
         NavigationBarItem(
-            tab == current, { nav.openTab(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.label, maxLines = 1) },
+            tab == current, { nav.openTab(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
             colors = NavigationBarItemDefaults.colors(indicatorColor = palette.tint, selectedIconColor = palette.text, selectedTextColor = palette.text),
         )
     }
@@ -144,7 +148,7 @@ private fun SideMenu(current: Tab, nav: NavHostController) = NavigationRail(cont
     androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
         Tab.entries.forEach { tab ->
             NavigationRailItem(
-                tab == current, { nav.openTab(tab) }, { Icon(tab.icon, null) }, Modifier.padding(vertical = 4.dp), label = { Text(tab.label, maxLines = 1) },
+                tab == current, { nav.openTab(tab) }, { Icon(tab.icon, null) }, Modifier.padding(vertical = 4.dp), label = { Text(tab.label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                 colors = NavigationRailItemDefaults.colors(indicatorColor = palette.tint, selectedIconColor = palette.text, selectedTextColor = palette.text),
             )
         }
@@ -153,11 +157,11 @@ private fun SideMenu(current: Tab, nav: NavHostController) = NavigationRail(cont
 
 @Composable
 fun StatusBarColour(darkBehind: Boolean) {
-    val view = LocalView.current
-    val light = !darkBehind && !palette.isDark
-    SideEffect {
-        val window = (view.context as? Activity)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = light
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    val dark = palette.isDark
+    LaunchedEffect(darkBehind, dark) {
+        fun style(darkBar: Boolean) = if (darkBar) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        activity.enableEdgeToEdge(style(darkBehind || dark), style(dark))
     }
 }
 

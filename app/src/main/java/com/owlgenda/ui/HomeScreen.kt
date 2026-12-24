@@ -2,7 +2,6 @@ package com.owlgenda.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -46,27 +47,43 @@ private const val SHOWN = 6
 fun HomeScreen(library: Library, go: (String) -> Unit) {
     val now = rememberNow()
     val today = now.toLocalDate()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().background(palette.header).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = MAX_WIDTH).padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(longDate(today), Modifier.weight(1f).semantics { heading() }, color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                    IconAction(Icons.Stats, "Stats", Color.White) { go("stats") }
-                    IconAction(Icons.Settings, "Settings", Color.White) { go("settings") }
-                }
-                OwlCalendar(library, today) { go("day/$it") }
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val classes = classesOn(today, library)
+        val scroll = Modifier.verticalScroll(rememberScrollState())
+        val edges = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 104.dp)
+        when {
+            // A phone on its side is too low for the owl on top, so it sits beside the list.
+            maxHeight < 480.dp && maxWidth >= 480.dp -> Row(scroll.then(edges).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Header(library, today, Modifier.weight(1f).clip(PANEL), go)
+                Column(Modifier.weight(1f)) { Alerts(library, today, go); DueNext(library, now, go); ClassesToday(classes) }
             }
-        }
-        BoxWithConstraints(Modifier.widthIn(max = 1000.dp).fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 104.dp)) {
-            if (maxWidth >= 720.dp) {
+            maxWidth >= 720.dp -> Column(scroll.widthIn(max = 1000.dp).then(edges).padding(top = 12.dp)) {
+                Header(library, today, Modifier.clip(PANEL), go)
                 Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                     Column(Modifier.weight(3f)) { Alerts(library, today, go); DueNext(library, now, go) }
-                    Column(Modifier.weight(2f)) { ClassesToday(classesOn(today, library)) }
+                    Column(Modifier.weight(2f)) { ClassesToday(classes) }
                 }
-            } else {
-                Column { Alerts(library, today, go); DueNext(library, now, go); ClassesToday(classesOn(today, library)) }
+            }
+            else -> Column(scroll, horizontalAlignment = Alignment.CenterHorizontally) {
+                Header(library, today, Modifier.background(palette.header).windowInsetsPadding(WindowInsets.statusBars), go)
+                Column(Modifier.widthIn(max = MAX_WIDTH).then(edges)) { Alerts(library, today, go); DueNext(library, now, go); ClassesToday(classes) }
             }
         }
+    }
+}
+
+private val PANEL = RoundedCornerShape(28.dp)
+
+@Composable
+private fun Header(library: Library, today: LocalDate, modifier: Modifier, go: (String) -> Unit) = BoxWithConstraints(modifier.fillMaxWidth().background(palette.header), contentAlignment = Alignment.TopCenter) {
+    val narrow = maxWidth < 380.dp
+    Column(Modifier.widthIn(max = MAX_WIDTH).padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (narrow) shortDate(today) else longDate(today), Modifier.weight(1f).semantics { heading() }, color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            IconAction(Icons.Stats, "Stats", Color.White) { go("stats") }
+            IconAction(Icons.Settings, "Settings", Color.White) { go("settings") }
+        }
+        OwlCalendar(library, today) { go("day/$it") }
     }
 }
 

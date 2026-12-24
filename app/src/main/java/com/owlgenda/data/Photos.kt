@@ -21,7 +21,10 @@ val PHOTO_NAME = Regex("[0-9a-f-]{36}\\.jpg")
 class Photos(private val context: Context) {
     val folder: File get() = File(context.filesDir, "photos").apply { mkdirs() }
 
-    fun file(name: String) = File(folder, name)
+    fun file(name: String): File {
+        require(PHOTO_NAME.matches(name)) { "Not a photo name" }
+        return File(folder, name)
+    }
 
     /** An empty place for the camera to put its picture. */
     fun cameraFile(): File = File(File(context.cacheDir, "camera").apply { mkdirs() }, "photo.jpg")

@@ -101,6 +101,16 @@ class DataTest {
         assertTrue(ready.photos.listFiles()!!.isEmpty())
     }
 
+    @Test fun `unsafe photo names, links and mismatched records are dropped`() {
+        val photo = "${newId()}.jpg"
+        val bad = work.copy(photos = listOf("../databases/owlgenda.db", photo), links = listOf("file:///data/x", "intent://x", "https://example.com"))
+        val read = readItem(Item(ASSIGNMENT, "a", AppJson.encodeToString(bad), 1)) as Assignment
+        assertEquals(listOf(photo), read.photos)
+        assertEquals(listOf("https://example.com"), read.links)
+        assertNull(readItem(Item(ASSIGNMENT, "other", AppJson.encodeToString(work), 1)))
+        assertThrows(IllegalArgumentException::class.java) { Photos(context).file("../x.jpg") }
+    }
+
     @Test fun `phone settings are remembered`() {
         DeviceStore(context).change { it.copy(calendarId = 7, theme = ThemeChoice.Dark) }
         assertEquals(7L, DeviceStore(context).state.value.calendarId)
