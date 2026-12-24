@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -22,7 +23,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.9.0"
     }
 
     if (signingDir != null) {
@@ -45,7 +46,10 @@ android {
     buildFeatures { compose = true }
     testOptions { unitTests {
             isIncludeAndroidResources = true
-            all { it.maxParallelForks = 3 }
+            all {
+                it.maxParallelForks = 3
+                it.extensions.configure<JacocoTaskExtension> { isIncludeNoLocationClasses = true; excludes = listOf("jdk.internal.*") }
+            }
         } }
 }
 
@@ -70,6 +74,8 @@ dependencies {
     implementation(libs.biweekly) { exclude(group = "com.fasterxml.jackson.core") }
 
     testImplementation(libs.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)

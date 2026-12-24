@@ -34,7 +34,7 @@ class OwlgendaApp : Application() {
     val photos by lazy { Photos(this) }
     val backup by lazy { Backup(store, db.dao(), photos.folder, cacheDir) }
     val reminders by lazy { Reminders(this, store, device) }
-    val calendar by lazy { PhoneCalendar(this, db.dao(), device) }
+    val calendar by lazy { PhoneCalendar(this, db.dao(), device, store::current) }
     val updater by lazy { Updater(this, device) }
 
     override fun onCreate() {
@@ -47,7 +47,7 @@ class OwlgendaApp : Application() {
     /** Brings reminders, the phone's calendar and the widget up to date with what is saved. */
     suspend fun afterChange() {
         reminders.refresh()
-        calendar.push(store.current())
+        calendar.push()
         DueWidget().updateAll(this)
     }
 

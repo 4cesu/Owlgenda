@@ -46,6 +46,8 @@ fun ImportScreen(library: Library, back: () -> Unit) {
                 actions.say(e.message.orEmpty())
             } catch (_: IOException) {
                 actions.say("This file couldn't be opened.")
+            } catch (_: SecurityException) {
+                actions.say("This file couldn't be opened.")
             }
         }
     }

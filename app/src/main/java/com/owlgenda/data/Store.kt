@@ -46,7 +46,7 @@ fun readItem(item: Item): Any? = try {
             copy(photos = photos.filter(PHOTO_NAME::matches), links = links.filter(WEB_LINK::matches))
         }
         SUBJECT -> AppJson.decodeFromString<Subject>(item.data).also { s -> require(s.id == item.id); s.classes.forEach { it.dayOfWeek; require(it.start in DAY && it.end in DAY) } }
-        SCORE -> AppJson.decodeFromString<Score>(item.data).also { require(it.id == item.id) }
+        SCORE -> AppJson.decodeFromString<Score>(item.data).also { require(it.id == item.id); java.time.LocalDate.parse(it.date) }
         SETTINGS -> AppJson.decodeFromString<Settings>(item.data).also {
             checkReminders(it.reminders)
             it.termStart?.let(java.time.LocalDate::parse)

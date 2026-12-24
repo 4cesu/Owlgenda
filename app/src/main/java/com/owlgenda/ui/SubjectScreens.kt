@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -181,6 +182,7 @@ fun ScoreDialog(subject: Subject, score: Score?, work: Assignment?, onDismiss: (
     )
 }
 
+@kotlinx.serialization.Serializable
 private data class CategoryDraft(val id: String, val name: String, val weight: String)
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -189,10 +191,11 @@ fun SubjectEditScreen(id: String, library: Library, back: () -> Unit, gone: () -
     val actions = LocalActions.current
     val old = library.subject(id)
     val start = remember { old ?: Subject(name = "", color = (SUBJECT_COLORS.indices - library.subjects.map { it.color }.toSet()).firstOrNull() ?: library.subjects.size) }
-    var subject by remember { mutableStateOf(start) }
-    var categories by remember { mutableStateOf(start.categories.map { CategoryDraft(it.id, it.name, number(it.weight)) }) }
+    var subject by rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(start) }
+    var categories by rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(start.categories.map { CategoryDraft(it.id, it.name, number(it.weight)) }) }
     var tried by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<CategoryDraft?>(null) }
     val taken = library.subjects.any { it.id != start.id && it.name.equals(subject.name.trim(), ignoreCase = true) }
     val total = categories.sumOf { it.weight.replace(',', '.').toDoubleOrNull() ?: 0.0 }
     val wrongWeight = categories.any { (it.weight.replace(',', '.').toDoubleOrNull() ?: -1.0) !in 0.0..1000.0 }
@@ -221,7 +224,7 @@ fun SubjectEditScreen(id: String, library: Library, back: () -> Unit, gone: () -
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field(item.name, "Name, such as Quizzes", Modifier.weight(2f)) { put(item.copy(name = it)) }
                 Field(item.weight, "Weight %", Modifier.weight(1f), number = true) { put(item.copy(weight = it)) }
-                IconAction(Icons.Delete, "Remove ${item.name}") { categories = categories - item }
+                IconAction(Icons.Delete, "Remove ${item.name}") { if (library.scores.any { it.categoryId == item.id }) removing = item else categories = categories - item }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -239,6 +242,10 @@ fun SubjectEditScreen(id: String, library: Library, back: () -> Unit, gone: () -
             actions.run { actions.app.store.save(subject.copy(name = subject.name.trim(), categories = parts)) }
             back()
         }, Modifier.fillMaxWidth().padding(top = 24.dp).heightIn(min = 54.dp), shape = RoundedCornerShape(16.dp)) { Text("Save subject") }
+    }
+    removing?.let { part ->
+        val count = library.scores.count { it.categoryId == part.id }
+        Confirm("Remove ${part.name}?", "It has ${plural(count, "score")}. They stay in the list, but no longer count in your grade.", "Remove", { removing = null }) { categories = categories - part }
     }
     if (deleting) Confirm("Delete ${start.name}?", "Its classes and scores are deleted too. Its assignments stay, without a subject.", "Delete", { deleting = false }) {
         actions.run { actions.app.store.deleteSubject(start.id) }

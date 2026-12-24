@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
         Notices.clearUpdate(this)
         app.updater.checkQuietly()
         // The user may have changed the phone's calendar in the meantime.
-        lifecycleScope.launch { app.store.library.first { it.loaded }.let { app.calendar.push(it) } }
+        lifecycleScope.launch { app.calendar.push() }
     }
 
     private fun read(intent: Intent): Request? = when {

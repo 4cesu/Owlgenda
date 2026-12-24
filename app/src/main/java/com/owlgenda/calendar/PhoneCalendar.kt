@@ -13,16 +13,19 @@ import android.provider.CalendarContract.Instances
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.owlgenda.data.Assignment
+import com.owlgenda.data.Device
 import com.owlgenda.data.DeviceStore
 import com.owlgenda.data.EventLink
 import com.owlgenda.data.ItemDao
 import com.owlgenda.data.Library
 import com.owlgenda.data.Subject
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,7 +46,7 @@ data class PhoneEvent(val title: String, val date: LocalDate, val start: LocalDa
 data class MovedEvent(val assignment: Assignment, val due: EventDue)
 
 /** Reads the phone's calendars and keeps the due dates in one of them up to date. Only touches events it made. */
-class PhoneCalendar(private val context: Context, private val dao: ItemDao, private val device: DeviceStore) {
+class PhoneCalendar(private val context: Context, private val dao: ItemDao, private val device: DeviceStore, private val current: suspend () -> Library) {
     private val resolver get() = context.contentResolver
     private val lock = Mutex()
     private val _moved = MutableStateFlow<List<MovedEvent>>(emptyList())
@@ -81,10 +84,12 @@ class PhoneCalendar(private val context: Context, private val dao: ItemDao, priv
         }.flatten()
     }
 
-    /** Makes the calendar match [library]. */
-    suspend fun push(library: Library) {
-        val target = device.state.value.takeIf { it.calendarOn }?.calendarId ?: return
+    /** Makes the calendar match what is saved. */
+    suspend fun push() {
         lock.withLock {
+            // Read after waiting for the lock, so an older push never undoes a newer one.
+            val target = device.state.value.takeIf { it.calendarOn }?.calendarId ?: return
+            val library = current()
             query(Unit) {
                 val events = ownEvents(target)
                 val links = dao.links().associateBy { it.assignmentId }
@@ -93,11 +98,16 @@ class PhoneCalendar(private val context: Context, private val dao: ItemDao, priv
                 val questions = library.assignments.mapNotNull { item ->
                     val subject = library.subject(item.subjectId)
                     // Another phone may have made this event already and the calendar brought it here.
-                    val link = links[item.id] ?: events[item.id]?.let { EventLink(item.id, it.id, "${it.due}\n") }
-                    when (val step = stepFor(item, subject, link, events[item.id]?.due, now)) {
-                        EventStep.Nothing -> null
+                    val event = events[item.id]
+                    val link = event?.let { EventLink(item.id, it.id, links[item.id]?.pushed ?: "${it.due}\n") } ?: links[item.id]
+                    if (link != null && link != links[item.id]) dao.putLink(link)
+                    // A clock change can skip the exact time, and then the calendar shows the nearest one.
+                    val due = event?.due?.let { if (it == shownAs(item, event.zone)) item.eventDue else it }
+                    when (val step = stepFor(item, subject, link, due, now)) {
+                        // After travelling, the event moves along so it still says the same time on the clock.
+                        EventStep.Nothing -> { if (event != null && event.zone != ZoneId.systemDefault() && item.time != null) rewrite(event.id, item, subject); null }
                         EventStep.Add -> { add(target, item, subject); null }
-                        EventStep.Rewrite -> { rewrite(link!!.eventId, item, subject); null }
+                        EventStep.Rewrite -> { if (event != null) rewrite(event.id, item, subject); null }
                         is EventStep.Ask -> MovedEvent(item, step.due)
                     }
                 }
@@ -108,26 +118,41 @@ class PhoneCalendar(private val context: Context, private val dao: ItemDao, priv
 
     /** Keeps Owlgenda's own time: puts the event back. */
     suspend fun putBack(item: Assignment, subject: Subject?) = lock.withLock {
-        query(Unit) { dao.links().find { it.assignmentId == item.id }?.let { rewrite(it.eventId, item, subject) } }
+        query(Unit) { dao.links().find { it.assignmentId == item.id }?.takeIf(::isOurs)?.let { rewrite(it.eventId, item, subject) } }
         _moved.value = _moved.value.filter { it.assignment.id != item.id }
     }
 
-    /** Removes every event Owlgenda made, for when the user turns this off or picks another calendar. */
-    suspend fun removeAll() = lock.withLock {
+    /** Removes every event Owlgenda made, then saves the user's [change]: turning this off, or another calendar. */
+    suspend fun removeAll(change: (Device) -> Device) = lock.withLock {
         query(Unit) { dao.links().forEach { remove(it) } }
         _moved.value = emptyList()
+        device.change(change)
     }
 
-    private data class OwnEvent(val id: Long, val due: EventDue)
+    /** @param zone the time zone the event was written in. */
+    private data class OwnEvent(val id: Long, val due: EventDue, val zone: ZoneId)
+
+    private fun shownAs(item: Assignment, zone: ZoneId) = if (item.time == null) item.eventDue else item.due.atZone(zone).let { EventDue(it.toLocalDate(), it.toLocalTime()) }
+
+    /** Calendars can be reset and give an old number to somebody else's event, so check before changing one. */
+    private fun isOurs(link: EventLink) = resolver.query(uri(link.eventId), arrayOf(Events.DESCRIPTION), null, null, null)
+        .rows { getString(0).orEmpty().contains(MARK + link.assignmentId) }.any { it }
 
     private fun ownEvents(calendar: Long): Map<String, OwnEvent> = resolver.query(
-        Events.CONTENT_URI, arrayOf(Events._ID, Events.DESCRIPTION, Events.DTSTART, Events.DTEND, Events.ALL_DAY),
+        Events.CONTENT_URI, arrayOf(Events._ID, Events.DESCRIPTION, Events.DTSTART, Events.DTEND, Events.ALL_DAY, Events.EVENT_TIMEZONE),
         "${Events.CALENDAR_ID} = ? AND ${Events.DELETED} = 0 AND ${Events.DESCRIPTION} LIKE ?", arrayOf("$calendar", "%$MARK%"), null,
     ).rows {
+        val zone = zoneOf(getString(5))
         val due = if (getInt(4) == 1) EventDue(Instant.ofEpochMilli(getLong(2)).atZone(ZoneOffset.UTC).toLocalDate(), null)
-        else Instant.ofEpochMilli(getLong(3)).atZone(ZoneId.systemDefault()).let { EventDue(it.toLocalDate(), it.toLocalTime()) }
-        getString(1).substringAfter(MARK).take(ID_LENGTH) to OwnEvent(getLong(0), due)
+        else Instant.ofEpochMilli(getLong(3)).atZone(zone).let { EventDue(it.toLocalDate(), it.toLocalTime()) }
+        getString(1).substringAfter(MARK).take(ID_LENGTH) to OwnEvent(getLong(0), due, zone)
     }.toMap()
+
+    private fun zoneOf(name: String?): ZoneId = try {
+        ZoneId.of(name.orEmpty())
+    } catch (_: DateTimeException) {
+        ZoneId.systemDefault()
+    }
 
     private suspend fun add(calendar: Long, item: Assignment, subject: Subject?) {
         val values = values(item, subject).apply { put(Events.CALENDAR_ID, calendar) }
@@ -141,7 +166,7 @@ class PhoneCalendar(private val context: Context, private val dao: ItemDao, priv
     }
 
     private suspend fun remove(link: EventLink) {
-        resolver.delete(uri(link.eventId), null, null)
+        if (isOurs(link)) resolver.delete(uri(link.eventId), null, null)
         dao.removeLink(link.assignmentId)
     }
 
@@ -173,7 +198,10 @@ class PhoneCalendar(private val context: Context, private val dao: ItemDao, priv
         } catch (e: SecurityException) {
             Log.w("Owlgenda", "Calendar permission was taken away", e)
             otherwise
-        } catch (e: IllegalArgumentException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            // Calendar apps differ a lot. A problem there must never stop Owlgenda itself.
             Log.w("Owlgenda", "The calendar refused a request", e)
             otherwise
         }

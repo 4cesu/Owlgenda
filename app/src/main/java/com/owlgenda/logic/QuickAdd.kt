@@ -33,8 +33,8 @@ private val NEXT_WEEK = rule("next\\s+week")
 /** Reads lines such as "Math worksheet Friday 5pm" with plain rules, without internet. */
 fun readQuickAdd(text: String, subjects: List<Subject>, now: LocalDateTime): Parsed {
     var rest = text.trim()
-    fun <T> take(rule: Regex, read: (MatchResult) -> T?): T? {
-        val match = rule.find(rest) ?: return null
+    fun <T> take(rule: Regex, last: Boolean = false, read: (MatchResult) -> T?): T? {
+        val match = (if (last) rule.findAll(rest).lastOrNull() else rule.find(rest)) ?: return null
         val value = read(match) ?: return null
         rest = rest.removeRange(match.range)
         return value
@@ -46,7 +46,8 @@ fun readQuickAdd(text: String, subjects: List<Subject>, now: LocalDateTime): Par
         ?: take(DAY_MONTH) { m -> monthDay(m.groupValues[2], m.groupValues[1], m.groupValues[3], today) }
         ?: take(NEAR) { m -> near(m.groupValues[1], today) }
         ?: take(IN_DAYS) { m -> today.plusDays((m.groupValues[1].toLongOrNull() ?: 1) * if (m.groupValues[2].equals("week", true)) 7 else 1) }
-        ?: take(WEEKDAY) { m -> weekday(m.groupValues[2], m.groupValues[1].isNotEmpty(), today) }
+        // The last one, because "SAT prep Friday" is about Friday.
+        ?: take(WEEKDAY, last = true) { m -> weekday(m.groupValues[2], m.groupValues[1].isNotEmpty(), today) }
         ?: take(NEXT_WEEK) { today.plusWeeks(1) }
     val time = take(CLOCK_12) { m -> clock12(m.groupValues[1].toInt(), m.groupValues[2].toIntOrNull() ?: 0, m.groupValues[3]) }
         ?: take(CLOCK_24) { m -> LocalTime.of(m.groupValues[1].toInt(), m.groupValues[2].toInt()) }

@@ -95,15 +95,6 @@ private fun Shell(library: Library, messages: SnackbarHostState, request: Mutabl
     val tab = Tab.entries.find { it.route == route } ?: Tab.Calendar.takeIf { route == "day/{date}" }
     var day by rememberSaveable { mutableStateOf<String?>(null) }
     var shared by remember { mutableStateOf<Request.New?>(null) }
-    val wanted by request.collectAsStateWithLifecycle()
-    LaunchedEffect(wanted) {
-        when (val it = wanted) {
-            null -> return@LaunchedEffect
-            is Request.Open -> nav.navigate("work/${it.assignmentId}") { launchSingleTop = true }
-            is Request.New -> { shared = it; nav.navigate("edit/new") }
-        }
-        request.value = null
-    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = maxWidth >= 600.dp
         // On phones the green header reaches behind the status bar.
@@ -123,7 +114,19 @@ private fun Shell(library: Library, messages: SnackbarHostState, request: Mutabl
                     ) { Icon(Icons.Add, null); Text("Add", Modifier.padding(start = 8.dp)) }
                 },
             ) { padding ->
-                Box(Modifier.padding(padding).consumeWindowInsets(padding)) { Screens(nav, library, shared) { day = it } }
+                Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
+                    Screens(nav, library, shared) { day = it }
+                    // Below the screens, because they must exist before anything can be opened.
+                    val wanted by request.collectAsStateWithLifecycle()
+                    LaunchedEffect(wanted) {
+                        when (val it = wanted) {
+                            null -> return@LaunchedEffect
+                            is Request.Open -> nav.navigate("work/${it.assignmentId}") { launchSingleTop = true }
+                            is Request.New -> { shared = it; nav.navigate("edit/new") }
+                        }
+                        request.value = null
+                    }
+                }
             }
         }
     }
@@ -191,7 +194,6 @@ private fun Screens(nav: NavHostController, library: Library, shared: Request.Ne
         composable(Tab.Calendar.route) { CalendarScreen(library, null, { onDay(it.toString()) }, go) }
         composable("day/{date}") { entry ->
             val date = LocalDate.parse(entry.arguments!!.getString("date")!!)
-            LaunchedEffect(date) { onDay(date.toString()) }
             CalendarScreen(library, date, { onDay(it.toString()) }, go)
         }
         composable(Tab.Subjects.route) { SubjectsScreen(library, go) }

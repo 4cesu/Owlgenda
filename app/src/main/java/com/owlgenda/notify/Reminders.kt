@@ -10,6 +10,7 @@ import com.owlgenda.OwlgendaApp
 import com.owlgenda.data.DeviceStore
 import com.owlgenda.data.Store
 import com.owlgenda.logic.busyStretch
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -46,7 +47,8 @@ class Reminders(private val context: Context, private val store: Store, private 
         val alarms = context.getSystemService(AlarmManager::class.java)
         val pending = PendingIntent.getBroadcast(context, 0, Intent(context, ReminderReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         if (at == null) return alarms.cancel(pending)
-        val time = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        // When the clock goes back an hour, the same time comes twice.
+        val time = at.atZone(ZoneId.systemDefault()).let { if (it.toInstant() <= Instant.now()) it.withLaterOffsetAtOverlap() else it }.toInstant().toEpochMilli()
         // Without permission for exact alarms Android may deliver it a little late.
         if (Build.VERSION.SDK_INT >= 31 && !alarms.canScheduleExactAlarms()) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pending)
         else alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pending)

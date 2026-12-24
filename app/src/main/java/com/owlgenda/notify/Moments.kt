@@ -41,7 +41,8 @@ enum class Snooze(val label: String) { Hour("In 1 hour"), Tonight("Tonight"), To
 
 fun snoozeTime(choice: Snooze, now: LocalDateTime): LocalDateTime = when (choice) {
     Snooze.Hour -> now.plusHours(1).withSecond(0).withNano(0)
-    Snooze.Tonight -> now.toLocalDate().atTime(TONIGHT)
+    // The button may be pressed long after the reminder came.
+    Snooze.Tonight -> now.toLocalDate().atTime(TONIGHT).let { if (it > now) it else snoozeTime(Snooze.Hour, now) }
     Snooze.Tomorrow -> now.toLocalDate().plusDays(1).atTime(MORNING)
 }
 

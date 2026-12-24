@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -64,7 +65,8 @@ fun CalendarScreen(library: Library, start: LocalDate?, onSelect: (LocalDate) ->
     var chosen by rememberSaveable { mutableStateOf((start ?: now.toLocalDate()).toString()) }
     var week by rememberSaveable { mutableStateOf(false) }
     val day = LocalDate.parse(chosen)
-    fun select(date: LocalDate) { chosen = date.toString(); onSelect(date) }
+    fun select(date: LocalDate) { chosen = date.toString() }
+    LaunchedEffect(chosen) { onSelect(day) }
     val first = (if (week) day else day.withDayOfMonth(1)).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val last = (if (week) day else day.with(TemporalAdjusters.lastDayOfMonth())).with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
     val events = phoneEvents(first, last).groupBy { it.date }

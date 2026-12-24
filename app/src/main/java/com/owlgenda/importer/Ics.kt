@@ -15,11 +15,13 @@ import java.io.InputStream
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.TimeZone
 
 private const val MAX_BYTES = 10 * 1024 * 1024
 private const val MAX_FOUND = 2_000
 private const val MAX_CLASSES = 200
 private const val MAX_TEXT = 200
+private const val MAX_REPEATS = 100
 /** The same event this many times at the same hour is a class, even when the file lists each day by itself. */
 private const val CLASS_COUNT = 3
 
@@ -42,7 +44,7 @@ fun readIcs(input: InputStream, library: Library, zone: ZoneId = ZoneId.systemDe
         throw ImportError("This file couldn't be read.")
     }
     if (calendars.isEmpty()) throw ImportError("This isn't a calendar file.")
-    val entries = calendars.flatMap { c -> c.events.mapNotNull { entry(it, zone) } + c.todos.mapNotNull { todo -> todo.dateDue?.let { entry(todo, todo.uid?.value, todo.summary?.value, it, null, "", emptyList(), zone) } } }.take(MAX_FOUND)
+    val entries = calendars.flatMap { c -> events(c.events, zone) + c.todos.mapNotNull { todo -> todo.dateDue?.let { entry(todo, todo.uid?.value, todo.summary?.value, it, null, "", emptyList(), zone) } } }.take(MAX_FOUND)
     val (weekly, single) = entries.partition { it.days.isNotEmpty() && it.hasTime && it.end != null }
     val (listed, work) = single.groupBy { listOf(it.title, it.start.dayOfWeek, it.start.toLocalTime(), it.end?.toLocalTime()) }.values
         .partition { it.size >= CLASS_COUNT && it[0].hasTime && it[0].end != null && it[0].end != it[0].start }
@@ -53,6 +55,23 @@ fun readIcs(input: InputStream, library: Library, zone: ZoneId = ZoneId.systemDe
         classes = classes.distinct().filter { Triple(it.name.lowercase(), it.time.day, it.time.start) !in known }.take(MAX_CLASSES),
         work = work.flatten().filter { it.key !in imported }.distinctBy { it.key }.sortedBy { it.start }.map { assignment(it, library) },
     )
+}
+
+private fun events(all: List<VEvent>, zone: ZoneId): List<Entry> {
+    val series = all.filter { it.recurrenceRule != null }.mapNotNull { it.uid?.value }.toSet()
+    return all
+        // One changed day of a class is not a due date.
+        .filter { it.status?.isCancelled != true && !(it.recurrenceId != null && it.uid?.value in series) }
+        .flatMap { event ->
+            val entry = entry(event, zone) ?: return@flatMap emptyList()
+            if (event.recurrenceRule == null || (entry.days.isNotEmpty() && entry.hasTime && entry.end != null)) return@flatMap listOf(entry)
+            val length = entry.end?.let { java.time.Duration.between(entry.start, it) }
+            val limit = entry.start.plusYears(1)
+            event.getDateIterator(TimeZone.getTimeZone(if (entry.hasTime) zone else ZoneId.systemDefault())).asSequence()
+                .map { LocalDateTime.ofInstant(it.toInstant(), if (entry.hasTime) zone else ZoneId.systemDefault()) }
+                .take(MAX_REPEATS).takeWhile { it < limit }
+                .map { entry.copy(key = entry.key.substringBeforeLast('@') + "@$it", start = it, end = length?.let(it::plus), days = emptyList()) }.toList()
+        }
 }
 
 private fun entry(event: VEvent, zone: ZoneId): Entry? {

@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,7 +113,7 @@ private fun CalendarSettings() {
             old.copy(calendarOn = true, calendarId = old.calendarId ?: found.singleOrNull { it.canWrite }?.id, shownCalendars = old.shownCalendars.ifEmpty { found.map { it.id }.toSet() })
         }
         // With several calendars the user picks, because one may be shared with other people.
-        if (app.device.state.value.calendarId == null) picking = found.any { it.canWrite } else app.calendar.push(app.store.current())
+        if (app.device.state.value.calendarId == null) picking = found.any { it.canWrite } else app.calendar.push()
     }
     val ask = rememberLauncherForActivityResult(RequestMultiplePermissions()) { answers ->
         if (answers.values.all { it }) actions.run { turnOn() } else refused = true
@@ -120,7 +121,7 @@ private fun CalendarSettings() {
     fun toggle(on: Boolean) {
         refused = false
         when {
-            !on -> actions.run { app.calendar.removeAll(); app.device.change { it.copy(calendarOn = false) } }
+            !on -> actions.run { app.calendar.removeAll { it.copy(calendarOn = false) } }
             app.calendar.permitted() -> actions.run { turnOn() }
             else -> ask.launch(CALENDAR_PERMISSIONS)
         }
@@ -139,9 +140,8 @@ private fun CalendarSettings() {
     }
     if (picking) PickDialog("Put due dates in", found.filter { it.canWrite }, { "${it.name} (${it.account})" }, { picking = false }) { calendar ->
         actions.run {
-            app.calendar.removeAll()
-            app.device.change { it.copy(calendarId = calendar.id) }
-            app.calendar.push(app.store.current())
+            app.calendar.removeAll { it.copy(calendarId = calendar.id) }
+            app.calendar.push()
         }
     }
 }
@@ -184,6 +184,8 @@ private fun BackupSettings() {
                 actions.say(e.message.orEmpty())
             } catch (_: IOException) {
                 actions.say("This file couldn't be opened.")
+            } catch (_: SecurityException) {
+                actions.say("This file couldn't be opened.")
             }
         }
     }
@@ -195,7 +197,15 @@ private fun BackupSettings() {
             "Replace everything with this backup?",
             "It has ${plural(backup.library.assignments.size, "assignment")} and ${plural(backup.library.subjects.size, "subject")}. What is in the app now will be replaced.",
             "Replace", { ready = null },
-        ) { actions.run { app.backup.restore(backup); actions.say("Backup restored") } }
+        ) { actions.run {
+                val problem = try {
+                    app.backup.restore(backup)
+                    null
+                } catch (_: IOException) {
+                    "The backup couldn't be restored. Check that the phone has free space."
+                }
+                actions.say(problem ?: "Backup restored")
+            } }
     }
 }
 
@@ -203,7 +213,7 @@ private fun BackupSettings() {
 @Composable
 fun ScaleScreen(library: Library, back: () -> Unit) {
     val actions = LocalActions.current
-    var rows by remember { mutableStateOf(library.settings.scale.sortedByDescending { it.from }.map { number(it.from) to it.label }) }
+    var rows by rememberSaveable(stateSaver = jsonSaver()) { mutableStateOf(library.settings.scale.sortedByDescending { it.from }.map { number(it.from) to it.label }) }
     var tried by remember { mutableStateOf(false) }
     fun fill(vararg scale: Pair<String, String>) { rows = scale.toList() }
     val read = rows.map { (from, label) -> from.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..1000.0 && label.isNotBlank() }?.let { ScaleRow(it, label.trim()) } }
@@ -239,11 +249,11 @@ fun ScaleScreen(library: Library, back: () -> Unit) {
 /** Fills in the table from a few numbers, so nobody has to type twenty rows. */
 @Composable
 private fun ScaleMaker(onMade: (List<ScaleRow>) -> Unit) {
-    var best by remember { mutableStateOf("5.0") }
-    var passing by remember { mutableStateOf("3.0") }
-    var percent by remember { mutableStateOf("60") }
-    var failing by remember { mutableStateOf("") }
-    var step by remember { mutableStateOf(0.1) }
+    var best by rememberSaveable { mutableStateOf("5.0") }
+    var passing by rememberSaveable { mutableStateOf("3.0") }
+    var percent by rememberSaveable { mutableStateOf("60") }
+    var failing by rememberSaveable { mutableStateOf("") }
+    var step by rememberSaveable { mutableStateOf(0.1) }
     var wrong by remember { mutableStateOf(false) }
     fun String.read() = replace(',', '.').toDoubleOrNull()
     Heading("Make my school's scale")

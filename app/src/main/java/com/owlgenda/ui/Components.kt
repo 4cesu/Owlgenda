@@ -51,6 +51,9 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.delay
 
 private const val MINUTE_MS = 60_000L
+/** Keeps half-typed forms when the phone is turned. */
+inline fun <reified T> jsonSaver() = androidx.compose.runtime.saveable.Saver<T, String>({ com.owlgenda.data.AppJson.encodeToString(it) }, { com.owlgenda.data.AppJson.decodeFromString(it) })
+
 val MAX_WIDTH = 640.dp
 
 /** The current time, kept up to date while the screen is open. */

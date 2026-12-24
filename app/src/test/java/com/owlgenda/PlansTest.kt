@@ -48,6 +48,8 @@ class PlansTest {
         assertFalse(Snooze.Tonight in snoozeChoices(t(11, 20)))
     }
 
+    @Test fun `tonight pressed late still rings`() = assertEquals(t(11, 22), snoozeTime(Snooze.Tonight, t(11, 21)))
+
     private val link = EventLink("a", 1, pushedText(work, null))
 
     @Test fun `adds, rewrites and leaves events as needed`() {
@@ -95,6 +97,21 @@ class PlansTest {
         val found = readIcs(ics(*days.toTypedArray()), Library(), utc)
         assertEquals(1, found.classes.size)
         assertTrue(found.work.isEmpty())
+    }
+
+    @Test fun `changed and cancelled days of a class aren't due dates`() {
+        val series = "UID:1\r\nSUMMARY:Math\r\nDTSTART:20270111T090000Z\r\nDTEND:20270111T100000Z\r\nRRULE:FREQ=WEEKLY"
+        val moved = "UID:1\r\nSUMMARY:Math\r\nRECURRENCE-ID:20270118T090000Z\r\nDTSTART:20270119T090000Z\r\nDTEND:20270119T100000Z"
+        val cancelled = "UID:2\r\nSUMMARY:Trip\r\nSTATUS:CANCELLED\r\nDTSTART:20270119T090000Z"
+        val found = readIcs(ics(series, moved, cancelled), Library(), utc)
+        assertEquals(1, found.classes.size)
+        assertTrue(found.work.isEmpty())
+    }
+
+    @Test fun `other repeats become one due date each`() {
+        val found = readIcs(ics("UID:1\r\nSUMMARY:Rent book\r\nDTSTART:20270115T120000Z\r\nRRULE:FREQ=MONTHLY;COUNT=3"), Library(), utc)
+        assertEquals(listOf("2027-01-15", "2027-02-15", "2027-03-15"), found.work.map { it.dueDate })
+        assertEquals(3, found.work.map { it.importKey }.toSet().size)
     }
 
     @Test fun `long texts in a file are cut short`() {

@@ -2,6 +2,8 @@ package com.owlgenda.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,7 @@ import com.owlgenda.logic.grouped
 import com.owlgenda.ui.nearDate
 import com.owlgenda.ui.timeText
 import java.time.LocalDateTime
+import kotlinx.coroutines.flow.filter
 
 private val SMALL = DpSize(110.dp, 60.dp)
 private val WIDE = DpSize(220.dp, 60.dp)
@@ -66,8 +69,14 @@ class DueWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE, TALL, BIG))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val library = (context.applicationContext as OwlgendaApp).store.current()
-        provideContent { Content(library, LocalDateTime.now()) }
+        val store = (context.applicationContext as OwlgendaApp).store
+        val first = store.current()
+        // Watched from inside, because Android keeps a widget running for a while without starting over.
+        val saved = store.library.filter { it.loaded }
+        provideContent {
+            val library by saved.collectAsState(first)
+            Content(library, LocalDateTime.now())
+        }
     }
 }
 

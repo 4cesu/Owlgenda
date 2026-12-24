@@ -132,9 +132,10 @@ fun EditScreen(existing: Assignment?, shared: Request.New?, startDate: String?, 
         if (existing == null) actions.say(if (items.size == 1) "Saved. ${dueText(new, now)}" else "Saved ${items.size} assignments")
         back()
     }
+    val repeatEndsEarly = draft.repeatDays.isNotEmpty() && draft.until.orEmpty().let { it.isNotEmpty() && it < draft.date }
     fun trySave() {
         tried = true
-        if (draft.title.isBlank() || draft.date.isEmpty()) return
+        if (draft.title.isBlank() || draft.date.isEmpty() || repeatEndsEarly) return
         if (existing != null && thisAndLater(library.assignments, existing).size > 1) choosing = true else save(false)
     }
 
@@ -158,6 +159,7 @@ fun EditScreen(existing: Assignment?, shared: Request.New?, startDate: String?, 
         PhotosEditor(draft.photos, { draft = draft.copy(photos = draft.photos - it) }, ::addPhoto)
         if (existing == null) RepeatEditor(draft) { draft = it }
         if (tried && draft.date.isEmpty()) Notice("Pick a due date first")
+        if (tried && repeatEndsEarly) Notice("The repeat ends before the due date. Pick a later date under Until.")
         Button(::trySave, Modifier.fillMaxWidth().padding(top = 26.dp).heightIn(min = 54.dp), shape = RoundedCornerShape(16.dp)) { Text(if (existing == null) "Save assignment" else "Save changes") }
     }
     if (leaving) Confirm("Leave without saving?", "What you typed here will be lost.", "Leave", { leaving = false }, back)
