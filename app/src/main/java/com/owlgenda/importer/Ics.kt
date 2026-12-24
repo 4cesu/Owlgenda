@@ -44,7 +44,8 @@ fun readIcs(input: InputStream, library: Library, zone: ZoneId = ZoneId.systemDe
         throw ImportError("This file couldn't be read.")
     }
     if (calendars.isEmpty()) throw ImportError("This isn't a calendar file.")
-    val entries = calendars.flatMap { c -> events(c.events, zone) + c.todos.mapNotNull { todo -> todo.dateDue?.let { entry(todo, todo.uid?.value, todo.summary?.value, it, null, "", emptyList(), zone) } } }.take(MAX_FOUND)
+    // One at a time, so a file with endless repeats stops at the limit.
+    val entries = calendars.asSequence().flatMap { c -> events(c.events, zone) + c.todos.asSequence().mapNotNull { todo -> todo.dateDue?.let { entry(todo, todo.uid?.value, todo.summary?.value, it, null, "", emptyList(), zone) } } }.take(MAX_FOUND).toList()
     val (weekly, single) = entries.partition { it.days.isNotEmpty() && it.hasTime && it.end != null }
     val (listed, work) = single.groupBy { listOf(it.title, it.start.dayOfWeek, it.start.toLocalTime(), it.end?.toLocalTime()) }.values
         .partition { it.size >= CLASS_COUNT && it[0].hasTime && it[0].end != null && it[0].end != it[0].start }
@@ -57,20 +58,20 @@ fun readIcs(input: InputStream, library: Library, zone: ZoneId = ZoneId.systemDe
     )
 }
 
-private fun events(all: List<VEvent>, zone: ZoneId): List<Entry> {
+private fun events(all: List<VEvent>, zone: ZoneId): Sequence<Entry> {
     val series = all.filter { it.recurrenceRule != null }.mapNotNull { it.uid?.value }.toSet()
-    return all
+    return all.asSequence()
         // One changed day of a class is not a due date.
         .filter { it.status?.isCancelled != true && !(it.recurrenceId != null && it.uid?.value in series) }
         .flatMap { event ->
-            val entry = entry(event, zone) ?: return@flatMap emptyList()
-            if (event.recurrenceRule == null || (entry.days.isNotEmpty() && entry.hasTime && entry.end != null)) return@flatMap listOf(entry)
+            val entry = entry(event, zone) ?: return@flatMap emptySequence()
+            if (event.recurrenceRule == null || (entry.days.isNotEmpty() && entry.hasTime && entry.end != null)) return@flatMap sequenceOf(entry)
             val length = entry.end?.let { java.time.Duration.between(entry.start, it) }
             val limit = entry.start.plusYears(1)
             event.getDateIterator(TimeZone.getTimeZone(if (entry.hasTime) zone else ZoneId.systemDefault())).asSequence()
                 .map { LocalDateTime.ofInstant(it.toInstant(), if (entry.hasTime) zone else ZoneId.systemDefault()) }
                 .take(MAX_REPEATS).takeWhile { it < limit }
-                .map { entry.copy(key = entry.key.substringBeforeLast('@') + "@$it", start = it, end = length?.let(it::plus), days = emptyList()) }.toList()
+                .map { entry.copy(key = entry.key.substringBeforeLast('@') + "@$it", start = it, end = length?.let(it::plus), days = emptyList()) }
         }
 }
 

@@ -114,6 +114,11 @@ class PlansTest {
         assertEquals(3, found.work.map { it.importKey }.toSet().size)
     }
 
+    @Test(timeout = 20_000) fun `a file with endless repeats stops at the limit`() {
+        val many = (1..5_000).map { "UID:$it\r\nSUMMARY:Spam $it\r\nDTSTART;VALUE=DATE:20270115\r\nRRULE:FREQ=DAILY" }
+        assertTrue(readIcs(ics(*many.toTypedArray()), Library(), utc).work.size <= 2_000)
+    }
+
     @Test fun `long texts in a file are cut short`() {
         val item = readIcs(ics("UID:${"u".repeat(5_000)}\r\nSUMMARY:${"t".repeat(5_000)}\r\nDTSTART:20270115T235900Z"), Library(), utc).work.single()
         assertTrue(item.title.length <= 200 && item.importKey!!.length < 300)

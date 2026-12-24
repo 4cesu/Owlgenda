@@ -3,7 +3,7 @@
 The single source of truth for this app. If code and this file disagree, this file wins.
 To change a decision, edit this file first, then the code.
 
-Status: **features chosen 2026-12-24. No app code yet. Next: phase 1, the mock-up.**
+Status: **version 0.9.0, 2026-12-24. Phases 1 to 7 are done. Next: phase 8, account and sync.**
 
 ## 1. What it is
 
@@ -153,7 +153,7 @@ Starting point from the icon. Final colours, fonts and spacing are recorded here
 ## 7. How it is built
 
 - **Kotlin + Jetpack Compose**, starting from PomoCard's build setup, which already works on this PC.
-- **Room** for data, **DataStore** for settings, **WorkManager** for sync and update checks.
+- **Room** for data, **SharedPreferences** for phone settings, **WorkManager** for sync and update checks.
 - **AlarmManager** for reminders, so they arrive on time.
 - **CalendarContract** (part of Android) for the phone's calendar.
 - **Jetpack Glance** for the widget.
@@ -167,13 +167,13 @@ Starting point from the icon. Final colours, fonts and spacing are recorded here
 Each phase ends with something that works and is checked on the emulator.
 
 - [x] **0. Setup:** name, icon, folder, plan, public GitHub repo
-- [ ] **1. Mock-up:** phone-sized pictures of the main screens. **User approves the look**
-- [ ] **2. Core:** project, subjects, assignments, checklist, notes, photos, list, swipe, repeating
-- [ ] **3. Reminders:** notifications, Done and Snooze, restart handling, busy-week warning
-- [ ] **4. Calendar:** month and week views, two-way phone calendar
-- [ ] **5. Fast adding:** quick add, share into the app, widget
-- [ ] **6. School tools:** timetable, `.ics` import, grades, streaks and stats
-- [ ] **7. Backup and updates:** backup file, in-app updater
+- [x] **1. Mock-up:** phone-sized pictures of the main screens. Built on the go-ahead of 2026-12-24, and the look can still change
+- [x] **2. Core:** project, subjects, assignments, checklist, notes, photos, list, swipe, repeating
+- [x] **3. Reminders:** notifications, Done and Snooze, restart handling, busy-week warning
+- [x] **4. Calendar:** month and week views, two-way phone calendar
+- [x] **5. Fast adding:** quick add, share into the app, widget
+- [x] **6. School tools:** timetable, `.ics` import, grades, streaks and stats
+- [x] **7. Backup and updates:** backup file, in-app updater
 - [ ] **8. Account and sync:** needs the user for Google and Supabase setup
 - [ ] **9. Release 1.0:** real phone test, signing key, screenshots, release notes
 
@@ -181,7 +181,7 @@ An early test version can be shared after phase 7. Sync can follow without losin
 
 ## 9. Needs the user
 
-- Approve the mock-up (phase 1).
+- Say what to change about the look, if anything.
 - Approve creating the Supabase project, and help set up Google sign-in (phase 8).
 - Test on a real phone, because battery savers can delay reminders and the emulator can't show that.
 - Keep a safe copy of the signing key. Without it, installed apps can't be updated.

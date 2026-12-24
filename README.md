@@ -6,10 +6,20 @@
 
 <p align="center">An Android assignment tracker that works with the calendar already on your phone.</p>
 
-> **Status: planning.** There is no app to download yet. The features below are what version 1 will include.
-> Follow the progress in [plan.md](plan.md#8-phases).
+> **Status: early release.** Everything below works, except online sync, which comes in 1.0.
+> See the [plan](plan.md#8-phases) for what is left.
 
-## Planned features
+<p align="center">
+  <img src="design/screenshots/home.png" width="200" alt="Home: the owl calendar, a busy-day warning and what is due next">
+  <img src="design/screenshots/calendar.png" width="200" alt="Calendar: a month with due dates, and the chosen day's work and classes">
+  <img src="design/screenshots/grades.png" width="200" alt="A subject with its grade, weighted parts and scores">
+  <img src="design/screenshots/dark.png" width="200" alt="Assignments in the dark theme">
+</p>
+<p align="center">
+  <img src="design/screenshots/tablet.png" width="640" alt="Home on a tablet, with the menu at the side and two columns">
+</p>
+
+## Features
 
 **Assignments**
 - Type, priority, checklist, notes, links and photos
@@ -33,15 +43,28 @@
 **Your data**
 - Works offline, with no account needed, no ads and no tracking
 - Backup file you can keep anywhere
-- Optional Google sign-in to sync between devices
+- Planned for 1.0: optional Google sign-in to sync between devices
 
 ## Install
 
-Not available yet. Releases will appear on the [Releases](../../releases) page as an APK for Android 8.0 or newer.
+1. On your Android phone or tablet (Android 8.0 or newer), open the [latest release](../../releases/latest).
+2. Download `Owlgenda.apk` and open it.
+3. If Android asks, allow your browser to install apps.
+
+After that, Owlgenda tells you when there is a new version and installs it if you agree.
 
 ## Built with
 
-Kotlin, Jetpack Compose, Room, WorkManager, Jetpack Glance, and Supabase for the optional sync.
+Kotlin, Jetpack Compose, Room, WorkManager, Jetpack Glance and biweekly.
+
+## Build it yourself
+
+You need JDK 17 or newer and the Android SDK.
+
+```
+./gradlew assembleDebug        # builds the app
+./gradlew testDebugUnitTest    # runs the tests
+```
 
 ## Feedback
 
