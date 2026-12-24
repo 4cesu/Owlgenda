@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="Owlgenda">
+  <rect width="108" height="108" rx="24" fill="#1F5C4D"/>
+  <path d="M28 25 L42 33 H66 L80 25 V72 a11 11 0 0 1 -11 11 H39 a11 11 0 0 1 -11 -11 Z" fill="#FFF6E0"/>
+  <circle cx="42.5" cy="46" r="10.5" fill="#F4B13E"/>
+  <circle cx="65.5" cy="46" r="10.5" fill="#F4B13E"/>
+  <circle cx="42.5" cy="46" r="5.5" fill="#173F36"/>
+  <circle cx="65.5" cy="46" r="5.5" fill="#173F36"/>
+  <path d="M49.5 53 H58.5 L54 60 Z" fill="#E4653A"/>
+  <g fill="#A9C7B5">
+    <rect x="35" y="64" width="7" height="6" rx="1.5"/>
+    <rect x="45.3" y="64" width="7" height="6" rx="1.5"/>
+    <rect x="55.7" y="64" width="7" height="6" rx="1.5"/>
+    <rect x="66" y="64" width="7" height="6" rx="1.5"/>
+    <rect x="35" y="73" width="7" height="6" rx="1.5"/>
+    <rect x="45.3" y="73" width="7" height="6" rx="1.5"/>
+    <rect x="66" y="73" width="7" height="6" rx="1.5"/>
+  </g>
+  <rect x="55.7" y="73" width="7" height="6" rx="1.5" fill="#E4653A"/>
+</svg>

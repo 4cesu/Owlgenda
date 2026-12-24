@@ -1,0 +1,20 @@
+# Build output
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+
+# IDE / tool state
+.idea/
+*.iml
+.claude/
+.playwright-mcp/
+local.properties
+
+# Secrets
+.env
+.env.*
+*.jks
+*.keystore
+signing.properties
