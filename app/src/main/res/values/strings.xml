@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Owlgenda</string>
+    <string name="widget_name">Due next</string>
+    <string name="widget_about">Your next assignments, with a button to add one</string>
+</resources>

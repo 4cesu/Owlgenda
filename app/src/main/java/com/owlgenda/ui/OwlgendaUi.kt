@@ -1,0 +1,194 @@
+package com.owlgenda.ui
+
+import android.app.Activity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.owlgenda.OwlgendaApp
+import com.owlgenda.Request
+import com.owlgenda.data.Library
+import java.time.LocalDate
+import kotlinx.coroutines.flow.MutableStateFlow
+
+private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
+    Home("home", "Home", Icons.Home),
+    Work("assignments", "Assignments", Icons.List),
+    Calendar("calendar", "Calendar", Icons.Calendar),
+    Subjects("subjects", "Subjects", Icons.Book),
+}
+
+@Composable
+fun OwlgendaUi(app: OwlgendaApp, request: MutableStateFlow<Request?>) {
+    val library by app.store.library.collectAsStateWithLifecycle()
+    val device by app.device.state.collectAsStateWithLifecycle()
+    val messages = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val actions = remember { Actions(app, scope, messages) }
+    OwlgendaTheme(device.theme) {
+        CompositionLocalProvider(LocalActions provides actions) {
+            Surface(color = palette.background, modifier = Modifier.fillMaxSize()) {
+                when {
+                    !library.loaded -> Unit
+                    !device.welcomed -> WelcomeScreen { app.device.change { it.copy(welcomed = true) } }
+                    else -> Shell(library, messages, request)
+                }
+                UpdateDialog(app.updater, device.welcomed)
+            }
+        }
+    }
+}
+
+/** The menu sits below on phones, and at the side on tablets and phones held sideways. */
+@Composable
+private fun Shell(library: Library, messages: SnackbarHostState, request: MutableStateFlow<Request?>) {
+    val nav = rememberNavController()
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    val tab = Tab.entries.find { it.route == route } ?: Tab.Calendar.takeIf { route == "day/{date}" }
+    var day by rememberSaveable { mutableStateOf<String?>(null) }
+    var shared by remember { mutableStateOf<Request.New?>(null) }
+    val wanted by request.collectAsStateWithLifecycle()
+    LaunchedEffect(wanted) {
+        when (val it = wanted) {
+            null -> return@LaunchedEffect
+            is Request.Open -> nav.navigate("work/${it.assignmentId}") { launchSingleTop = true }
+            is Request.New -> { shared = it; nav.navigate("edit/new") }
+        }
+        request.value = null
+    }
+    StatusBarColour(darkBehind = route == Tab.Home.route)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val side = maxWidth >= 600.dp
+        Row {
+            if (side && tab != null) SideMenu(tab, nav)
+            Scaffold(
+                Modifier.weight(1f), containerColor = palette.background,
+                contentWindowInsets = WindowInsets.safeDrawing.only(if (route == Tab.Home.route) WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                snackbarHost = { SnackbarHost(messages) },
+                bottomBar = { if (!side && tab != null) BottomMenu(tab, nav) },
+                floatingActionButton = {
+                    if (tab != null && tab != Tab.Subjects) ExtendedFloatingActionButton(
+                        { shared = null; nav.navigate(if (tab == Tab.Calendar && day != null) "edit/new?date=$day" else "edit/new") },
+                        containerColor = palette.main, contentColor = palette.onMain, shape = RoundedCornerShape(18.dp),
+                    ) { Icon(Icons.Add, null); Text("Add", Modifier.padding(start = 8.dp)) }
+                },
+            ) { padding ->
+                Box(Modifier.padding(padding).consumeWindowInsets(padding)) { Screens(nav, library, shared) { day = it } }
+            }
+        }
+    }
+}
+
+private fun NavHostController.openTab(tab: Tab) = navigate(tab.route) {
+    popUpTo(Tab.Home.route) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+@Composable
+private fun BottomMenu(current: Tab, nav: NavHostController) = NavigationBar(containerColor = palette.card) {
+    Tab.entries.forEach { tab ->
+        NavigationBarItem(
+            tab == current, { nav.openTab(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.label, maxLines = 1) },
+            colors = NavigationBarItemDefaults.colors(indicatorColor = palette.tint, selectedIconColor = palette.text, selectedTextColor = palette.text),
+        )
+    }
+}
+
+@Composable
+private fun SideMenu(current: Tab, nav: NavHostController) = NavigationRail(containerColor = palette.card, modifier = Modifier.fillMaxHeight()) {
+    androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+        Tab.entries.forEach { tab ->
+            NavigationRailItem(
+                tab == current, { nav.openTab(tab) }, { Icon(tab.icon, null) }, Modifier.padding(vertical = 4.dp), label = { Text(tab.label, maxLines = 1) },
+                colors = NavigationRailItemDefaults.colors(indicatorColor = palette.tint, selectedIconColor = palette.text, selectedTextColor = palette.text),
+            )
+        }
+    }
+}
+
+@Composable
+fun StatusBarColour(darkBehind: Boolean) {
+    val view = LocalView.current
+    val light = !darkBehind && !palette.isDark
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = light
+    }
+}
+
+@Composable
+private fun Screens(nav: NavHostController, library: Library, shared: Request.New?, onDay: (String) -> Unit) {
+    val back: () -> Unit = { if (nav.previousBackStackEntry != null) nav.popBackStack() }
+    val go: (String) -> Unit = { target ->
+        val tab = Tab.entries.find { it.route == target }
+        if (tab != null) nav.openTab(tab) else nav.navigate(target) { launchSingleTop = true }
+    }
+    NavHost(nav, Tab.Home.route) {
+        composable(Tab.Home.route) { HomeScreen(library, go) }
+        composable(Tab.Work.route) { AssignmentsScreen(library, go) }
+        composable(Tab.Calendar.route) { CalendarScreen(library, null, { onDay(it.toString()) }, go) }
+        composable("day/{date}") { entry ->
+            val date = LocalDate.parse(entry.arguments!!.getString("date")!!)
+            LaunchedEffect(date) { onDay(date.toString()) }
+            CalendarScreen(library, date, { onDay(it.toString()) }, go)
+        }
+        composable(Tab.Subjects.route) { SubjectsScreen(library, go) }
+        composable("work/{id}") { WorkScreen(it.arguments!!.getString("id")!!, library, back, go) }
+        composable("edit/{id}?date={date}", listOf(androidx.navigation.navArgument("date") { nullable = true })) {
+            EditScreen(library.assignment(it.arguments!!.getString("id")), shared, it.arguments!!.getString("date"), library, back)
+        }
+        composable("subject/{id}") { SubjectScreen(it.arguments!!.getString("id")!!, library, back, go) }
+        composable("subject-edit/{id}") {
+            SubjectEditScreen(it.arguments!!.getString("id")!!, library, back) { nav.popBackStack(Tab.Subjects.route, false) }
+        }
+        composable("stats") { StatsScreen(library, back) }
+        composable("settings") { SettingsScreen(library, back, go) }
+        composable("scale") { ScaleScreen(library, back) }
+        composable("import") { ImportScreen(library, back) }
+    }
+}
