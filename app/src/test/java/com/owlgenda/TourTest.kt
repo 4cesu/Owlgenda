@@ -153,6 +153,17 @@ class TourTest {
         screen.waitForIdle()
     }
 
+    @Test fun `Home goes back home after opening a day from its calendar`() {
+        repeat(2) {
+            screen.onAllNodes(hasContentDescription("thing due", substring = true) and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+            screen.waitForIdle()
+            waitFor("Month after")
+            tap("Home"); waitFor("Due next")
+        }
+        tap("Calendar"); waitFor("Month after")
+        tap("Home"); waitFor("Due next")
+    }
+
     @Test fun `opens the assignment from a notification`() {
         screen.runOnUiThread { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(screen.activity, MainActivity.intent(app, "a1")) }
         waitFor("Read this")

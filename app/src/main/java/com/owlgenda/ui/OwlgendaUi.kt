@@ -135,7 +135,8 @@ private fun Shell(library: Library, messages: SnackbarHostState, request: Mutabl
 private fun NavHostController.openTab(tab: Tab) = navigate(tab.route) {
     popUpTo(Tab.Home.route) { saveState = true }
     launchSingleTop = true
-    restoreState = true
+    // Home is the bottom page. Restoring it would bring back the day that was just closed on top of it.
+    restoreState = tab != Tab.Home
 }
 
 /** Four names share one row, so they stop growing before they get cut off. The icons and TalkBack still tell them apart. */
